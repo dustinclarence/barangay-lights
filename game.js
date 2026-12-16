@@ -167,7 +167,7 @@
     for (const p of G.posts) p.glow = Math.min(1, p.glow + (p.fixed ? dt * 2.5 : 0));
     G.flash = Math.max(0, G.flash - dt * 2.5);
     if (G.msgTime > 0) { G.msgTime -= dt; if (G.msgTime <= 0 && !G.over) say('', 0); }
-    if (G.over) return;
+    if (G.over || G.frozen) return;
     G.timeLeft -= dt; G.hurtCd -= dt;
     if (G.timeLeft <= 0) { G.timeLeft = 0; lose('The storm arrived before the street was fixed.'); return; }
 
@@ -333,7 +333,13 @@
   function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(frame); }
 
   resize();
-  if (MS.menu) showMenu(); else startLevel(0);
+  const EMBED = params.get('embed') === '1';
+  if (EMBED) {
+    // preview on the home page: a still scene from Street 3 (no input, no timer)
+    startLevel(2); say('', 0);
+    G.posts.slice(0, 2).forEach(p => { p.fixed = true; p.glow = 1; }); G.next = 2; G.frozen = true;
+    G.player.x = -3; G.player.z = -3.6; G.cam.x = -3; G.cam.z = 0; clampCam(); renderHud();
+  } else if (MS.menu) showMenu(); else startLevel(0);
   requestAnimationFrame(frame);
 
   // test hook (used by the automated playtest; harmless for players)

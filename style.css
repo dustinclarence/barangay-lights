@@ -130,4 +130,4 @@ footer{padding:40px 0 56px;border-top:1px solid var(--line);color:var(--muted);f
 @media (max-width:900px){.hero{grid-template-columns:1fr;padding-top:110px}.grid3,.rules,.split{grid-template-columns:1fr}.rules{grid-template-columns:1fr 1fr}}
 @media (max-width:520px){.rules{grid-template-columns:1fr}.milestones a{padding:7px 10px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important}}
-body.embed .topbar,body.embed .pad{display:none}body.embed .hud{top:16px}
+body.embed .topbar,body.embed .pad{display:none}body.embed .hud{display:none}
