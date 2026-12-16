@@ -6,7 +6,9 @@
 - Hosting: GitHub Pages (`dustinclarence/barangay-lights`).
 
 ## Hard rule: the graded milestones keep their rules
-Milestone 1 (Week 15), Milestone 2 (Week 16) and Milestone 3 (07 TP1) must stay identical to the Unity builds and the submitted answers. The polish pass changes only how the game looks, sounds and handles. The level data, timers, speeds, ranges, tool limit, hearts, hazard size and win/lose conditions are unchanged. This is checked by `test_play.py`, which plays every street of every milestone and compares the results.
+Milestone 1 (Week 15), Milestone 2 (Week 16) and Milestone 3 (07 TP1) must keep the same rules as the Unity builds and the submitted answers. The level data, timers (120/110/100 s), speed, fix range, tool limit, hearts, hazard size and win/lose conditions are unchanged.
+
+One honest difference: the browser version now has a pause (P / Esc / button, and auto-pause when the tab is hidden). While paused the storm timer stops. The Unity builds have no pause, so the browser version is more forgiving in that one way. Everything else added is presentation (look, sound, feedback, controls). This is checked by `test_play.py`, which plays every street of every milestone and compares the results.
 
 ## What was improved (December 2026 polish pass)
 | Area | Change | Why |
@@ -15,16 +17,21 @@ Milestone 1 (Week 15), Milestone 2 (Week 16) and Milestone 3 (07 TP1) must stay 
 | Touch layout | Compact HUD strip on phones, message bubble moved above the pad, pad hidden while a menu is open, menu scrolls on short screens | In landscape the Start button was cut off, and the HUD covered the street |
 | Performance | The HUD DOM is rewritten only when its content changes, not 60 times a second; the canvas pixel ratio is capped at 1.75 on touch devices | Rewriting the DOM every frame under `backdrop-filter` causes dropped frames on phones |
 | Game feel | Particle bursts on fixing a post, picking up a tool, collecting a coin, getting hurt and winning; a ring pulse on a fix; a small screen shake on hurt; a vibration pulse on phones | Layered feedback for every action ("juice"); reduced for players who ask for reduced motion |
+| Character and world | Ayo has a walk cycle (legs and arms swing, idle breathing, hard-hat brim faces the walking direction); banana plants, flower pots and bamboo fences between the houses, outside the walkable area | ChatGPT review: the character and street were the weakest visuals |
 | Sound | Procedural Web Audio effects (pickup, coin, fix chord, wrong-action buzz, hurt thud, win arpeggio, lose fall) through a compressor; mute button, setting saved | No audio files to load; the compressor prevents clipping |
 | Pause | P / Esc or the pause button; the storm timer stops; auto-pause when the tab or app is hidden | Phones get interrupted; losing time to a notification is unfair |
 | Saved progress | Best time left per milestone and street, shown on the win card | Gives a reason to replay without changing the rules |
 | Visual design | Figtree and Bricolage Grotesque fonts, SVG icons instead of text glyphs, removed glow halos and template patterns flagged by the Impeccable detector, themed selection and scrollbars, visible keyboard focus rings | Following the Impeccable craft floor and Emil Kowalski's animation rules (ease-out curves, under 300 ms for UI, hover effects only on real pointers) |
 
+## ChatGPT (Thinking) review, 17 Dec 2026
+Found and fixed: iPhone notch/Dynamic Island safe area on the top bar; cramped HUD on small landscape phones (now checked at 667×375); Safari audio not recovering after interruptions (audio now resumes on the next tap, key or return to the tab, with errors caught). Raised the pause/timer difference, documented above. Its advice: stabilise and polish rather than add mechanics.
+
 ## Verification (automated, every change)
 - `test_play.py`: all 3 milestones, every street won; order rule, tool rule, 2-tool limit, hazards and lose state checked; zero console errors.
-- Phone tests (390×844 portrait and 844×390 landscape, touch emulation): finger slide steers, release stops, 60 fps, no horizontal scroll, zero errors.
+- Phone tests (390×844 portrait, 844×390 and 667×375 landscape, touch emulation): finger slide steers, release stops, 60 fps, no horizontal scroll, zero errors.
 - Pause test: timer and player frozen while paused; resume, buttons and saved mute verified; best time saved and shown.
 
 ## Honest limits
 - The Figma MCP and Playwright MCP could not be installed into this assistant session. Local Playwright with Chrome was used for all testing instead.
-- Gemini and Blackbox were not used; design and code reviews were done with ChatGPT (Thinking) and the installed design skills.
+- Gemini and Blackbox were not used; the review was done with ChatGPT (Thinking) and the installed design skills (Impeccable, Emil Kowalski's animation skills, Taste).
+- Testing was done in Chrome with phone emulation, not on a physical iPhone or Android phone. Please try it on your own phone.

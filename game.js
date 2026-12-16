@@ -117,7 +117,7 @@
   }
   function tone(freq, dur, type, vol, when, slide) {
     if (muted || !audio()) return;
-    if (AC.state === 'suspended') AC.resume();
+    if (AC.state !== 'running') { try { const p = AC.resume(); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
     const t0 = AC.currentTime + (when || 0), o = AC.createOscillator(), g = AC.createGain();
     o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
     g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
@@ -133,6 +133,9 @@
     lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, 'sine', 0.16, i * 0.13)),
     ui: () => tone(880, 0.05, 'sine', 0.08),
   };
+  function wakeAudio() { if (AC && AC.state !== 'running' && !muted) { try { const p = AC.resume(); if (p && p.catch) p.catch(() => {}); } catch (_) {} } }
+  ['pointerdown', 'keydown', 'touchend'].forEach(n => addEventListener(n, wakeAudio, { passive: true }));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wakeAudio(); });
   const soundBtn = document.getElementById('sound');
   function syncSound() { if (soundBtn) { soundBtn.setAttribute('aria-pressed', String(!muted)); soundBtn.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off'); } }
   if (soundBtn) soundBtn.addEventListener('click', () => { muted = !muted; store.set('muted', muted); syncSound(); sfx.ui(); });
@@ -269,12 +272,12 @@
     if (keys.has('s') || keys.has('arrowdown')) z -= 1;
     if (touchDir.x || touchDir.z) { x = touchDir.x; z = touchDir.z; }
     const len = Math.hypot(x, z);
-    const P = G.player;
+    const P = G.player; G.lastMove = Math.max(0, (G.lastMove || 0) - dt);
     if (len > 0) {
       x /= Math.max(1, len); z /= Math.max(1, len);
       P.x = Math.max(-BOUND_X, Math.min(BOUND_X, P.x + x * SPEED * dt));
       P.z = Math.max(-BOUND_Z, Math.min(BOUND_Z, P.z + z * SPEED * dt));
-      P.fx += (x - P.fx) * 0.3; P.fz += (z - P.fz) * 0.3; P.step += dt * 10;
+      G.lastMove = 0.12; P.fx += (x - P.fx) * 0.3; P.fz += (z - P.fz) * 0.3; P.step += dt * 10;
     }
     for (const it of G.pickups) if (it.alive && Math.hypot(it.x - P.x, it.z - P.z) < PICK_R[it.name]) { if (!it.inside && tryPick(it)) it.alive = false; it.inside = true; } else it.inside = false;
     for (const c of G.coinList) if (c.alive && Math.hypot(c.x - P.x, c.z - P.z) < COIN_R) { c.alive = false; G.coins++; sfx.coin(); burst(c.x, c.z, 'rgba(255,210,60,A)', 12, 4.5); ring(c.x, c.z, 'rgba(255,210,60,A)'); }
@@ -323,6 +326,7 @@
     ctx.beginPath(); ctx.moveTo(sx(-32), sy(0)); ctx.lineTo(sx(32), sy(0)); ctx.stroke(); ctx.setLineDash([]);
     // houses north (behind) and south (front)
     for (let i = 0; i < 8; i++) house(-28 + i * 8, 14, HOUSE[i % 4]);
+    decor(12.3, 1);
     // hazards
     for (const h of G.hazards) {
       const k = (Math.sin(t * 4 * Math.PI) + 1) / 2;
@@ -339,6 +343,7 @@
     const items = [...G.posts.map(p => ({ z: p.z, f: () => post(p) })), { z: G.player.z, f: player }];
     items.sort((a, b) => b.z - a.z).forEach(o => o.f());
     for (let i = 0; i < 8; i++) house(-24 + i * 8, -14, HOUSE[(i + 2) % 4]);
+    decor(-12.2, 0);
     lighting();
     drawFx();
     for (const a of labels) drawLabel(...a); labels = [];
@@ -389,11 +394,46 @@
   }
   function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
   function player() {
-    const P = G.player, X = sx(P.x), Y = sy(P.z), bob = Math.abs(Math.sin(P.step)) * SCALE * 0.08;
-    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(X, Y, SCALE * 0.5, SCALE * 0.2, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#1a80ff'; roundRect(X - SCALE * 0.42, Y - SCALE * 1.45 - bob, SCALE * 0.84, SCALE * 1.4, SCALE * 0.4); ctx.fill();
-    ctx.fillStyle = '#ffd21f'; ctx.beginPath(); ctx.ellipse(X, Y - SCALE * 1.5 - bob, SCALE * 0.46, SCALE * 0.2, 0, Math.PI, 0); ctx.fill(); ctx.fillRect(X - SCALE * 0.5, Y - SCALE * 1.52 - bob, SCALE, SCALE * 0.08);
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X + P.fx * SCALE * 0.18, Y - SCALE * 1.15 - bob - P.fz * SCALE * 0.06, SCALE * 0.07, 0, 7); ctx.fill();
+    const P = G.player, X = sx(P.x), Y = sy(P.z), S = SCALE;
+    const moving = G.lastMove > 0, sw = moving ? Math.sin(P.step) : 0;
+    const bob = moving ? Math.abs(Math.sin(P.step)) * S * 0.08 : Math.sin(t * 2.2) * S * 0.025;
+    const face = P.fx >= 0 ? 1 : -1;
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(X, Y, S * 0.5, S * 0.2, 0, 0, 7); ctx.fill();
+    // legs
+    ctx.strokeStyle = '#21324f'; ctx.lineCap = 'round'; ctx.lineWidth = S * 0.2;
+    ctx.beginPath(); ctx.moveTo(X - S * 0.16, Y - S * 0.55 - bob); ctx.lineTo(X - S * 0.16 + sw * S * 0.2, Y - S * 0.08);
+    ctx.moveTo(X + S * 0.16, Y - S * 0.55 - bob); ctx.lineTo(X + S * 0.16 - sw * S * 0.2, Y - S * 0.08); ctx.stroke();
+    // body (blue coverall) with reflective stripe
+    ctx.fillStyle = '#1a80ff'; roundRect(X - S * 0.42, Y - S * 1.45 - bob, S * 0.84, S * 1.0, S * 0.36); ctx.fill();
+    ctx.fillStyle = 'rgba(255,230,120,.85)'; ctx.fillRect(X - S * 0.42, Y - S * 0.86 - bob, S * 0.84, S * 0.09);
+    // arms swing opposite to legs
+    ctx.strokeStyle = '#1569d6'; ctx.lineWidth = S * 0.16;
+    ctx.beginPath(); ctx.moveTo(X - S * 0.42, Y - S * 1.2 - bob); ctx.lineTo(X - S * 0.5 - sw * S * 0.16, Y - S * 0.8 - bob);
+    ctx.moveTo(X + S * 0.42, Y - S * 1.2 - bob); ctx.lineTo(X + S * 0.5 + sw * S * 0.16, Y - S * 0.8 - bob); ctx.stroke();
+    // head + hard hat with brim toward facing direction
+    ctx.fillStyle = '#c98b5e'; ctx.beginPath(); ctx.arc(X, Y - S * 1.62 - bob, S * 0.27, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffd21f'; ctx.beginPath(); ctx.ellipse(X, Y - S * 1.74 - bob, S * 0.32, S * 0.24, 0, Math.PI, 0); ctx.fill();
+    ctx.fillRect(X - S * 0.34 + (face > 0 ? S * 0.08 : -S * 0.08), Y - S * 1.76 - bob, S * 0.68, S * 0.07);
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X + P.fx * S * 0.12, Y - S * 1.6 - bob - P.fz * S * 0.05, S * 0.05, 0, 7); ctx.fill();
+    ctx.lineCap = 'butt';
+  }
+  // neighbourhood details outside the walkable area (decoration only)
+  function decor(z, row) {
+    for (let i = 0; i < 9; i++) {
+      const x = (row ? -32 : -28) + i * 8, X = sx(x), Y = sy(z), S = SCALE;
+      if (i % 3 === 0) { // banana plant
+        ctx.fillStyle = '#3d2a1a'; ctx.fillRect(X - S * 0.06, Y - S * 0.9, S * 0.12, S * 0.9);
+        ctx.fillStyle = i % 2 ? '#2f7d45' : '#3a8f52';
+        for (let k = 0; k < 4; k++) { const a = -Math.PI / 2 + (k - 1.5) * 0.7 + Math.sin(t * 1.3 + i + k) * 0.06; ctx.beginPath(); ctx.ellipse(X + Math.cos(a) * S * 0.45, Y - S * 0.95 + Math.sin(a) * S * 0.35, S * 0.5, S * 0.14, a, 0, 7); ctx.fill(); }
+      } else if (i % 3 === 1) { // clay pot with flowers
+        ctx.fillStyle = '#a5532f'; ctx.beginPath(); ctx.moveTo(X - S * 0.3, Y - S * 0.4); ctx.lineTo(X + S * 0.3, Y - S * 0.4); ctx.lineTo(X + S * 0.22, Y); ctx.lineTo(X - S * 0.22, Y); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#2f7d45'; ctx.beginPath(); ctx.arc(X, Y - S * 0.55, S * 0.3, 0, 7); ctx.fill();
+        ctx.fillStyle = ['#ff6b8a', '#ffd34d', '#ffffff'][i % 3 === 1 && i % 2 ? 0 : 1]; for (let k = 0; k < 3; k++) { ctx.beginPath(); ctx.arc(X + (k - 1) * S * 0.16, Y - S * 0.66 - (k % 2) * S * 0.08, S * 0.07, 0, 7); ctx.fill(); }
+      } else { // bamboo fence
+        ctx.fillStyle = '#9c8452'; for (let k = -2; k <= 2; k++) ctx.fillRect(X + k * S * 0.18 - S * 0.04, Y - S * 0.7, S * 0.08, S * 0.7);
+        ctx.fillRect(X - S * 0.45, Y - S * 0.5, S * 0.9, S * 0.06);
+      }
+    }
   }
   function lighting() {
     // darkness layer with light holes (headlamp, fixed posts, sparks, all lamps when won)

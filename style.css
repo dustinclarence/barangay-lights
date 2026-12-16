@@ -226,3 +226,14 @@ body.embed .tools{display:none}
 @media (hover:hover) and (pointer:fine){.icon-btn:hover{background:rgba(255,255,255,.12)}}
 @media (max-width:420px){.icon-btn{width:36px;height:36px}.play .milestones a{padding:7px 9px;font-size:12px}}
 @media (pointer:coarse) and (max-height:560px){.hud{right:420px}}
+/* iPhone notch / Dynamic Island safe areas */
+.topbar{padding-top:max(14px,env(safe-area-inset-top));padding-left:max(clamp(16px,3vw,32px),env(safe-area-inset-left));padding-right:max(clamp(16px,3vw,32px),env(safe-area-inset-right))}
+/* landscape phones: compact pills so the HUD keeps room on small screens (e.g. 667px wide) */
+@media (pointer:coarse) and (max-height:560px){
+  .play .milestones{padding:3px}
+  .play .milestones a{font-size:11px;padding:6px 8px}
+  .icon-btn{width:34px;height:34px}
+  .icon-btn svg{width:17px;height:17px}
+  .hud{left:max(48px,calc(env(safe-area-inset-left) + 40px));right:calc(300px + env(safe-area-inset-right));grid-template-columns:repeat(auto-fit,minmax(48px,1fr))}
+  .toast{top:auto;bottom:auto;top:68px}
+}
