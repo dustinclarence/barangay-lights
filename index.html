@@ -7,7 +7,7 @@
 <meta name="description" content="Barangay Lights: restore the barangay's power, post by post, before the storm arrives. Game Development project by Dustin Clarence Costo, BSIT401B.">
 <meta name="theme-color" content="#070a14">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -22,7 +22,6 @@
 <main>
   <section class="wrap hero">
     <div>
-      <span class="tag"><span class="bulb" aria-hidden="true"></span>Game Development · STI College Legazpi · BSIT401B</span>
       <h1>Bring the <em>lights</em> back to the barangay.</h1>
       <p class="lead">A typhoon knocked out the power. You are <strong>Ayo</strong>, a young volunteer lineman. Fix the power posts in order, carry the right tools, dodge live wires, and beat the next storm.</p>
       <div class="cta">
@@ -30,6 +29,7 @@
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         <a class="btn" href="#milestones">See project progress</a>
       </div>
+      <p class="meta">Game Development project by Dustin Clarence Costo, BSIT401B, STI College Legazpi</p>
     </div>
     <div class="preview">
       <iframe src="play.html?m=3&amp;embed=1" title="Barangay Lights preview" loading="lazy" tabindex="-1"></iframe>
@@ -42,20 +42,17 @@
     <p class="intro">Each milestone is a playable build. The Unity Windows builds and the browser versions below use the same levels, rules, and numbers.</p>
     <div class="grid3">
       <a class="mcard" href="play.html?m=1">
-        <span class="num">Milestone 1 · Week 15</span>
-        <h3>The first street</h3><p class="ver2">v0.1</p>
+        <h3>The first street</h3><p class="ver2">Milestone 1 · Week 15 · v0.1</p>
         <ul><li>Street 1 – Purok Uno with 3 power posts</li><li>Fix posts in order before the 120-second storm timer</li><li>Player movement, follow camera, win and lose states</li></ul>
         <span class="go">Play Week 15 build <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       </a>
       <a class="mcard" href="play.html?m=2">
-        <span class="num">Milestone 2 · Week 16</span>
-        <h3>Tools &amp; danger</h3><p class="ver2">v0.2</p>
+        <h3>Tools &amp; danger</h3><p class="ver2">Milestone 2 · Week 16 · v0.2</p>
         <ul><li>New Street 2 – Purok Dos with 4 posts</li><li>Fuse and Wire tools, carry up to 2 at a time</li><li>Flickering live wires and 3 hearts</li></ul>
         <span class="go">Play Week 16 build <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       </a>
       <a class="mcard" href="play.html?m=3">
-        <span class="num">Milestone 3 · 07 TP1</span>
-        <h3>The full barangay</h3><p class="ver2">v1.0 Final</p>
+        <h3>The full barangay</h3><p class="ver2">Milestone 3 · 07 TP1 · v1.0 Final</p>
         <ul><li>Main menu with story and controls</li><li>Street 3 – Barangay Hall with 5 posts</li><li>Coins to collect, street lamps light up on a win</li></ul>
         <span class="go">Play final build <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
       </a>
@@ -64,12 +61,20 @@
 
   <section class="wrap block" id="how">
     <h2>How to play</h2>
-    <p class="intro">Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys, and press <kbd>E</kbd> next to a post to fix it. On a phone, use the on-screen pad.</p>
-    <div class="rules">
-      <div class="rule"><div class="ic">1→</div><h4>Power flows in order</h4><p>Posts must be fixed 1, 2, 3… The next post is highlighted.</p></div>
-      <div class="rule"><div class="ic">⚡</div><h4>Right tool, right post</h4><p>Each post needs a Fuse or a Wire. You can only carry two tools.</p></div>
-      <div class="rule"><div class="ic">♥</div><h4>Avoid live wires</h4><p>Touching a sparking wire costs a heart. Lose all three and it's a blackout.</p></div>
-      <div class="rule"><div class="ic">⏱</div><h4>Beat the storm</h4><p>Every street has a storm timer: 120, 110, then 100 seconds.</p></div>
+    <p class="intro">Fix every post on the street before the storm timer runs out.</p>
+    <div class="how">
+      <div class="keys">
+        <div class="row"><div class="keycluster"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div><span>Move (or arrow keys)</span></div>
+        <div class="row"><kbd>E</kbd><span>Fix the post next to you</span></div>
+        <div class="row"><kbd>R</kbd><span>Retry after a win or loss</span></div>
+        <div class="row"><span>On a phone or tablet, use the on-screen pad and the Fix button.</span></div>
+      </div>
+      <ul class="rulelist">
+        <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h12M12 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><div><h3>Power flows in order</h3><p>Posts must be fixed 1, 2, 3… The next post is highlighted.</p></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.5 17.3a1.4 1.4 0 0 0 2 2l5.8-5.8a4 4 0 0 0 5.2-5.4l-2.4 2.4-2-.4-.4-2z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><div><h3>Right tool, right post</h3><p>Each post needs a Fuse or a Wire. You can only carry two tools.</p></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><div><h3>Avoid live wires</h3><p>Touching a sparking wire costs a heart. Lose all three and it’s a blackout.</p></div></li>
+        <li><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="13" r="7.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 9v4l2.5 2M10 2.5h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><div><h3>Beat the storm</h3><p>Every street has a storm timer: 120, 110, then 100 seconds.</p></div></li>
+      </ul>
     </div>
   </section>
 
@@ -77,11 +82,11 @@
     <h2>About the project</h2>
     <p class="intro">Barangay Lights was built for Game Development (SY 2026–2027) at STI College Legazpi.</p>
     <div class="split">
-      <div class="panel"><h4>Unity project</h4><ul>
+      <div class="panel"><h3>Unity project</h3><ul>
         <li>Engine: Unity, C# scripts in <code>Assets/Scripts</code></li>
         <li>Scenes generated by <code>Assets/Editor/BLBuilder.cs</code> for each milestone</li>
         <li>Windows builds: Milestone 1 (Week 15), Milestone 2 (Week 16), Milestone 3 (07 TP1 Final)</li></ul></div>
-      <div class="panel"><h4>Browser version</h4><ul>
+      <div class="panel"><h3>Browser version</h3><ul>
         <li>HTML, CSS, and JavaScript with the Canvas API, no plugins</li>
         <li>Uses the same level data and rules as the Unity scripts</li>
         <li>Works with keyboard or touch</li></ul></div>

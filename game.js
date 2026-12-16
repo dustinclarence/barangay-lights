@@ -41,11 +41,12 @@
   const hudEl = document.getElementById('hud'), msgEl = document.getElementById('msg');
   const overlay = document.getElementById('overlay');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const COARSE = matchMedia('(pointer: coarse)').matches;
   const light = document.createElement('canvas'), lctx = light.getContext('2d');
   let W = 0, H = 0, DPR = 1, SCALE = 30;
 
   function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    DPR = Math.min(window.devicePixelRatio || 1, COARSE ? 1.75 : 2);
     W = cv.clientWidth; H = cv.clientHeight;
     cv.width = light.width = Math.round(W * DPR); cv.height = light.height = Math.round(H * DPR);
     SCALE = Math.min(H / 30, Math.max(W / 36, 19));
@@ -62,13 +63,27 @@
   });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
   addEventListener('blur', () => keys.clear());
-  document.querySelectorAll('[data-dir]').forEach(b => {
-    const [x, z] = b.dataset.dir.split(',').map(Number);
-    const on = e => { e.preventDefault(); touchDir = { x, z }; b.classList.add('down'); };
-    const off = e => { e.preventDefault(); touchDir = { x: 0, z: 0 }; b.classList.remove('down'); };
-    b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+  const dpad = document.querySelector('.dpad'), dirBtns = [...document.querySelectorAll('[data-dir]')];
+  let padId = null;
+  function padAim(e) {
+    const r = dpad.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+    if (Math.hypot(dx, dy) < r.width * 0.12) touchDir = { x: 0, z: 0 };
+    else { const o = Math.round(Math.atan2(-dy, dx) / (Math.PI / 4)) * Math.PI / 4; touchDir = { x: Math.round(Math.cos(o)), z: Math.round(Math.sin(o)) }; }
+    dirBtns.forEach(b => { const [x, z] = b.dataset.dir.split(',').map(Number); b.classList.toggle('down', (x && x === touchDir.x) || (z && z === touchDir.z)); });
+  }
+  function padEnd(e) { if (e.pointerId !== padId) return; padId = null; touchDir = { x: 0, z: 0 }; dirBtns.forEach(b => b.classList.remove('down')); }
+  if (dpad) {
+    dpad.addEventListener('pointerdown', e => { e.preventDefault(); if (padId !== null) return; padId = e.pointerId; try { dpad.setPointerCapture(padId); } catch (_) {} padAim(e); });
+    dpad.addEventListener('pointermove', e => { if (e.pointerId === padId) { e.preventDefault(); padAim(e); } });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => dpad.addEventListener(n, padEnd));
+    dpad.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  document.querySelectorAll('[data-key]').forEach(b => {
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('down'); onKey(b.dataset.key); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, () => b.classList.remove('down')));
+    b.addEventListener('contextmenu', e => e.preventDefault());
   });
-  document.querySelectorAll('[data-key]').forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); onKey(b.dataset.key); }));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (typeof setPaused === 'function' && G && !G.over && scene === 'level') setPaused(true); keys.clear(); padId = null; touchDir = { x: 0, z: 0 }; dirBtns.forEach(b => b.classList.remove('down')); } });
 
   // ---------- state ----------
   let scene = MS.menu ? 'menu' : 'level';
@@ -87,8 +102,63 @@
       coinList: MS.coins ? L.coins.map(p => ({ x: p[0], z: p[1], alive: true })) : [],
       cam: { x: -28, z: 0 },
     };
-    clampCam(); scene = 'level'; hideOverlay();
+    paused = false; if (pauseBtn) pauseBtn.setAttribute('aria-pressed', 'false');
+    clampCam(); scene = 'level'; hideOverlay(); fx = []; shake = 0; hudHtml = ''; hudHearts = HEARTS;
     say(L.name + ': fix the posts in order (1, 2, 3...) before the storm!', 4);
+  }
+
+  // ---------- sound (Web Audio, procedural; no effect on rules) ----------
+  const store = { get(k, d) { try { const v = localStorage.getItem('bl.' + k); return v === null ? d : JSON.parse(v); } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem('bl.' + k, JSON.stringify(v)); } catch (_) {} } };
+  let muted = store.get('muted', false), AC = null, master = null;
+  function audio() {
+    if (AC) return AC;
+    try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createDynamicsCompressor(); const g = AC.createGain(); g.gain.value = 0.5; master.connect(g); g.connect(AC.destination); } catch (_) { AC = null; }
+    return AC;
+  }
+  function tone(freq, dur, type, vol, when, slide) {
+    if (muted || !audio()) return;
+    if (AC.state === 'suspended') AC.resume();
+    const t0 = AC.currentTime + (when || 0), o = AC.createOscillator(), g = AC.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.2, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  const sfx = {
+    pick: () => { tone(660, 0.09, 'triangle', 0.18); tone(990, 0.12, 'triangle', 0.14, 0.06); },
+    coin: () => { tone(1320, 0.07, 'square', 0.07); tone(1760, 0.14, 'square', 0.06, 0.06); },
+    fix: () => [523, 659, 784].forEach((f, i) => tone(f, 0.22, 'triangle', 0.16, i * 0.07)),
+    nope: () => tone(180, 0.16, 'sawtooth', 0.07, 0, 140),
+    hurt: () => { tone(110, 0.28, 'sawtooth', 0.2, 0, 55); tone(2200, 0.08, 'square', 0.05); },
+    win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, 0.35, 'triangle', 0.15, i * 0.09)),
+    lose: () => [392, 330, 262, 196].forEach((f, i) => tone(f, 0.3, 'sine', 0.16, i * 0.13)),
+    ui: () => tone(880, 0.05, 'sine', 0.08),
+  };
+  const soundBtn = document.getElementById('sound');
+  function syncSound() { if (soundBtn) { soundBtn.setAttribute('aria-pressed', String(!muted)); soundBtn.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off'); } }
+  if (soundBtn) soundBtn.addEventListener('click', () => { muted = !muted; store.set('muted', muted); syncSound(); sfx.ui(); });
+  syncSound();
+
+  // ---------- visual effects only (no effect on rules) ----------
+  let fx = [], shake = 0;
+  function burst(x, z, col, n, speed, up) {
+    if (reduceMotion) n = Math.ceil(n / 3);
+    for (let i = 0; i < n && fx.length < 220; i++) { const a = Math.random() * Math.PI * 2, s = speed * (0.4 + Math.random() * 0.8); fx.push({ x, z: z + (up || 0), vx: Math.cos(a) * s, vz: Math.sin(a) * s + speed * 0.5, life: 0.5 + Math.random() * 0.5, max: 1, col, r: 0.06 + Math.random() * 0.08 }); }
+  }
+  function ring(x, z, col) { fx.push({ ring: true, x, z, life: 0.6, max: 0.6, col }); }
+  function stepFx(dt) {
+    shake = Math.max(0, shake - dt * 3);
+    for (const p of fx) { p.life -= dt; if (!p.ring) { p.x += p.vx * dt; p.z += p.vz * dt; p.vz -= 9 * dt; p.vx *= 0.98; } }
+    fx = fx.filter(p => p.life > 0);
+  }
+  function drawFx() {
+    if (!fx.length) return;
+    ctx.globalCompositeOperation = 'lighter';
+    for (const p of fx) {
+      const k = Math.max(0, p.life / p.max);
+      if (p.ring) { const R = (1 - k) * 3.2 * SCALE; ctx.strokeStyle = p.col.replace('A', (k * 0.9).toFixed(2)); ctx.lineWidth = Math.max(1.5, SCALE * 0.12 * k); ctx.beginPath(); ctx.ellipse(sx(p.x), sy(p.z), R, R * 0.55, 0, 0, 7); ctx.stroke(); }
+      else { ctx.fillStyle = p.col.replace('A', Math.min(1, k * 1.4).toFixed(2)); ctx.beginPath(); ctx.arc(sx(p.x), sy(p.z), Math.max(1, p.r * SCALE * (0.5 + k)), 0, 7); ctx.fill(); }
+    }
+    ctx.globalCompositeOperation = 'source-over';
   }
 
   function say(s, sec) { if (!G) return; G.msg = s; G.msgTime = sec; msgEl.textContent = s; msgEl.classList.toggle('show', !!s); }
@@ -102,68 +172,89 @@
       else if (k === 'm') { if (MS.menu) showMenu(); else startLevel(0); }
       return;
     }
+    if (paused) { if (k === 'p' || k === 'escape') setPaused(false); else if (k === 'r') { setPaused(false); startLevel(levelIndex); } else if (k === 'm') { setPaused(false); if (MS.menu) showMenu(); else startLevel(0); } return; }
+    if (k === 'p' || k === 'escape') { if (!G.frozen) setPaused(true); return; }
     if (k === 'e') tryFixNearby();
   }
+  let paused = false;
+  const pauseBtn = document.getElementById('pause');
+  function setPaused(v) {
+    if (!G || G.over || G.frozen || scene !== 'level') v = false;
+    if (v === paused) return; paused = v; sfx.ui();
+    if (pauseBtn) pauseBtn.setAttribute('aria-pressed', String(paused));
+    keys.clear(); touchDir = { x: 0, z: 0 };
+    if (paused) showOverlay('PAUSED', 'The storm timer is stopped.', '', [['P', 'Resume'], ['R', 'Restart street'], ['M', MS.menu ? 'Main menu' : 'Restart']], '');
+    else { hideOverlay(); last = performance.now(); }
+  }
+  if (pauseBtn) pauseBtn.addEventListener('click', () => { if (paused) setPaused(false); else if (G && !G.over && scene === 'level') setPaused(true); });
 
   function tryFixNearby() {
     for (const p of G.posts) if (!p.fixed && Math.hypot(p.x - G.player.x, p.z - G.player.z) < FIX_RANGE) { tryFix(p); return; }
   }
   function tryFix(p) {
     const nextPost = G.posts[G.next];
-    if (p !== nextPost) { say('Fix post ' + (G.next + 1) + ' first! Power flows in order.', 2); return; }
-    if (MS.tools && !G.tools.includes(p.tool)) { say('Post ' + p.order + ' needs a ' + p.tool + '.', 2); return; }
+    if (p !== nextPost) { sfx.nope(); say('Fix post ' + (G.next + 1) + ' first! Power flows in order.', 2); return; }
+    if (MS.tools && !G.tools.includes(p.tool)) { sfx.nope(); say('Post ' + p.order + ' needs a ' + p.tool + '.', 2); return; }
     if (MS.tools) G.tools.splice(G.tools.indexOf(p.tool), 1);
     p.fixed = true; G.next++;
+    sfx.fix(); burst(p.x, p.z, 'rgba(255,214,110,A)', 26, 6, 2.8); ring(p.x, p.z, 'rgba(255,200,90,A)');
     if (G.next >= G.posts.length) win();
     else say('Post ' + p.order + ' is ON! Next: post ' + (G.next + 1) + '.', 2);
   }
   function tryPick(item) {
-    if (G.tools.length >= MAX_TOOLS) { say('Your hands are full (2 tools max).', 1.5); return false; }
-    G.tools.push(item.name); say('Picked up a ' + item.name + '.', 1.5); return true;
+    if (G.tools.length >= MAX_TOOLS) { sfx.nope(); say('Your hands are full (2 tools max).', 1.5); return false; }
+    G.tools.push(item.name); sfx.pick(); burst(item.x, item.z, item.name === 'Fuse' ? 'rgba(80,240,240,A)' : 'rgba(255,150,40,A)', 14, 4); say('Picked up a ' + item.name + '.', 1.5); return true;
   }
   function hurt() {
     if (G.hurtCd > 0 || G.over) return;
     G.hurtCd = HURT_CD; G.hearts--; G.flash = 1;
+    sfx.hurt(); shake = reduceMotion ? 0 : 1; burst(G.player.x, G.player.z, 'rgba(255,90,60,A)', 18, 5, 1);
+    if (navigator.vibrate && COARSE) try { navigator.vibrate(60); } catch (_) {}
     say('Ouch! Live wire! Hearts left: ' + G.hearts, 1.5);
     if (G.hearts <= 0) lose('You were hurt by live wires too many times.');
   }
   function win() {
     G.won = G.over = true;
-    const tl = 'Time left: ' + Math.ceil(G.timeLeft) + 's' + (MS.coins ? '   ·   Coins: ' + G.coins : '');
+    for (let i = 0; i < 6; i++) burst(-25 + i * 10, 0, 'rgba(255,220,120,A)', 16, 7, 2);
+    sfx.win();
+    const bestKey = 'best.m' + M + '.s' + levelIndex, prev = store.get(bestKey, 0), now = Math.ceil(G.timeLeft);
+    if (now > prev) store.set(bestKey, now);
+    const tl = 'Time left: ' + now + 's' + (prev ? (now > prev ? '   ·   New best!' : '   ·   Best: ' + prev + 's') : '') + (MS.coins ? '   ·   Coins: ' + G.coins : '');
     showOverlay('STREET LIGHTS ON!', G.name + ' has power again!', tl,
       G.isLast ? (MS.menu ? [['M', 'Main menu'], ['R', 'Replay street']] : [['R', 'Replay']]) : [['N', 'Next street'], ['R', 'Replay'], ['M', MS.menu ? 'Menu' : 'Restart']],
       G.isLast && M === 3 ? 'You restored power to the whole barangay!' : '');
   }
   function lose(why) {
-    G.over = true;
+    G.over = true; sfx.lose();
     showOverlay('BLACKOUT', why, '', [['R', 'Try again'], ['M', MS.menu ? 'Menu' : 'Restart']], '');
   }
 
   // ---------- overlay ----------
   function showOverlay(title, line, sub, actions, extra) {
     say('', 0); hudEl.classList.add('hide');
-    overlay.className = 'overlay show ' + (G && G.won ? 'win' : 'lose');
+    overlay.className = 'overlay show ' + (paused ? 'pause' : G && G.won ? 'win' : 'lose');
     overlay.innerHTML = `<div class="card"><p class="eyebrow">${MS.ver} · ${G ? G.name : ''}</p><h2>${title}</h2><p class="line">${line}</p>${extra ? `<p class="line strong">${extra}</p>` : ''}${sub ? `<p class="sub">${sub}</p>` : ''}<div class="actions">${actions.map(([k, l]) => `<button data-k="${k.toLowerCase()}"><kbd>${k}</kbd>${l}</button>`).join('')}</div></div>`;
-    overlay.querySelectorAll('button').forEach(b => b.addEventListener('click', () => onKey(b.dataset.k)));
+    overlay.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { sfx.ui(); onKey(b.dataset.k); }));
     const first = overlay.querySelector('button'); if (first) first.focus({ preventScroll: true });
   }
   function hideOverlay() { overlay.className = 'overlay'; overlay.innerHTML = ''; hudEl.classList.remove('hide'); }
   function showMenu() {
-    scene = 'menu'; G = null; say('', 0); hudEl.classList.add('hide');
+    paused = false; scene = 'menu'; G = null; say('', 0); hudEl.classList.add('hide');
     overlay.className = 'overlay show menu';
     overlay.innerHTML = `<div class="card menu-card"><p class="eyebrow">Game Development · ${MS.ver}</p><h1>BARANGAY<br><span>LIGHTS</span></h1>
       <p class="story">A typhoon knocked out the power in the barangay. You are <b>Ayo</b>, a young volunteer lineman. Fix the power posts <b>in order</b> before the next storm arrives. Watch out for live wires!</p>
       <ul class="controls"><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows<span>Move</span></li><li><kbd>E</kbd><span>Fix a post</span></li><li><span class="dot fuse"></span><span class="dot wire"></span><span>Carry up to 2 tools (Fuse / Wire)</span></li></ul>
       <div class="actions"><button data-k="enter" class="primary"><kbd>Enter</kbd>Start game</button></div>
       <p class="credit">Game Development Project – Dustin Clarence Costo, BSIT401B</p></div>`;
-    overlay.querySelector('button').addEventListener('click', () => onKey('enter'));
+    overlay.querySelector('button').addEventListener('click', () => { audio(); sfx.ui(); onKey('enter'); });
     overlay.querySelector('button').focus({ preventScroll: true });
   }
 
   // ---------- update ----------
   function update(dt) {
     t += dt;
-    if (!G || scene !== 'level') return;
+    if (!G || scene !== 'level' || paused) return;
+    stepFx(dt);
     for (const p of G.posts) p.glow = Math.min(1, p.glow + (p.fixed ? dt * 2.5 : 0));
     G.flash = Math.max(0, G.flash - dt * 2.5);
     if (G.msgTime > 0) { G.msgTime -= dt; if (G.msgTime <= 0 && !G.over) say('', 0); }
@@ -186,7 +277,7 @@
       P.fx += (x - P.fx) * 0.3; P.fz += (z - P.fz) * 0.3; P.step += dt * 10;
     }
     for (const it of G.pickups) if (it.alive && Math.hypot(it.x - P.x, it.z - P.z) < PICK_R[it.name]) { if (!it.inside && tryPick(it)) it.alive = false; it.inside = true; } else it.inside = false;
-    for (const c of G.coinList) if (c.alive && Math.hypot(c.x - P.x, c.z - P.z) < COIN_R) { c.alive = false; G.coins++; }
+    for (const c of G.coinList) if (c.alive && Math.hypot(c.x - P.x, c.z - P.z) < COIN_R) { c.alive = false; G.coins++; sfx.coin(); burst(c.x, c.z, 'rgba(255,210,60,A)', 12, 4.5); ring(c.x, c.z, 'rgba(255,210,60,A)'); }
     for (const h of G.hazards) if (Math.abs(h.x - P.x) < HAZ_HALF && Math.abs(h.z - P.z) < HAZ_HALF) hurt();
 
     G.cam.x += (P.x - G.cam.x) * Math.min(1, dt * 5);
@@ -200,14 +291,18 @@
     G.cam.x = hw >= 33 ? 0 : Math.max(-33 + hw, Math.min(33 - hw, G.cam.x));
     G.cam.z = hh >= 17 ? 1 : Math.max(-17 + hh, Math.min(18 - hh, G.cam.z));
   }
+  let hudHtml = '', hudHearts = HEARTS;
   function renderHud() {
     const tl = Math.ceil(Math.max(0, G.timeLeft));
-    const hearts = MS.hazards ? `<div class="stat"><span class="k">Hearts</span><span class="v hearts">${'<i class="h on"></i>'.repeat(Math.max(0, G.hearts))}${'<i class="h"></i>'.repeat(HEARTS - Math.max(0, G.hearts))}</span></div>` : '';
+    const hv = Math.max(0, G.hearts), HS = '<svg class="h%" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 14.2 1.9 8.3C.2 6.6.6 3.3 3.3 2.4c1.8-.6 3.5.2 4.7 1.8 1.2-1.6 2.9-2.4 4.7-1.8 2.7.9 3.1 4.2 1.4 5.9z"/></svg>';
+    const hearts = MS.hazards ? `<div class="stat"><span class="k">Hearts</span><span class="v hearts" aria-label="${hv} of ${HEARTS} hearts">${Array.from({ length: HEARTS }, (_, i) => HS.replace('%', i < hv ? ' on' : (i === hv && hudHearts > hv ? ' lost' : ''))).join('')}</span></div>` : '';
     const tools = MS.tools ? `<div class="stat"><span class="k">Tools</span><span class="v">${G.tools.length ? G.tools.map(n => `<em class="chip ${n.toLowerCase()}">${n}</em>`).join('') : '<em class="chip none">none</em>'}</span></div>` : '';
     const coins = MS.coins ? `<div class="stat"><span class="k">Coins</span><span class="v">${G.coins}</span></div>` : '';
-    hudEl.innerHTML = `<div class="hud-top"><b>${G.name}</b><span class="ver">${MS.ver}</span></div>
-      <div class="storm ${tl <= 20 ? 'danger' : ''}"><span class="k">Storm in</span><span class="v">${tl}s</span><span class="bar"><i style="width:${(G.timeLeft / G.L.time) * 100}%"></i></span></div>
+    const html = `<div class="hud-top"><b>${G.name}</b><span class="ver">${MS.ver}</span></div>
+      <div class="storm ${tl <= 20 ? 'danger' : ''}"><span class="k">Storm in</span><span class="v">${tl}s</span><span class="bar"><i style="width:${Math.round((G.timeLeft / G.L.time) * 200) / 2}%"></i></span></div>
       <div class="stat"><span class="k">Posts fixed</span><span class="v">${G.next}/${G.posts.length}</span></div>${hearts}${tools}${coins}`;
+    if (html !== hudHtml) { hudEl.innerHTML = hudHtml = html; }
+    hudHearts = hv;
   }
 
   // ---------- rendering ----------
@@ -220,6 +315,7 @@
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     ctx.fillStyle = '#070a14'; ctx.fillRect(0, 0, W, H);
     if (!G) { drawMenuBg(); return; }
+    const sk = shake * shake * SCALE * 0.35; if (sk) ctx.setTransform(DPR, 0, 0, DPR, (Math.random() - 0.5) * sk * DPR, (Math.random() - 0.5) * sk * DPR);
     // ground
     rect(-32, 11, 64, 22, '#2c2e35');
     rect(-32, 11.5, 64, 3, '#5f6168'); rect(-32, -8.5, 64, 3, '#5f6168');
@@ -244,8 +340,10 @@
     items.sort((a, b) => b.z - a.z).forEach(o => o.f());
     for (let i = 0; i < 8; i++) house(-24 + i * 8, -14, HOUSE[(i + 2) % 4]);
     lighting();
+    drawFx();
     for (const a of labels) drawLabel(...a); labels = [];
     if (!reduceMotion) drawRain();
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     if (G.flash > 0) { ctx.fillStyle = `rgba(255,40,40,${G.flash * 0.28})`; ctx.fillRect(0, 0, W, H); }
   }
 
@@ -283,7 +381,7 @@
   let labels = [];
   function label(...a) { labels.push(a); }
   function drawLabel(s, x, z, col, size, ring) {
-    ctx.font = `700 ${Math.round(SCALE * size)}px Inter, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `700 ${Math.round(SCALE * size)}px Figtree, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const X = sx(x), Y = sy(z), w = ctx.measureText(s).width + SCALE * 0.5, h = SCALE * size * 1.6;
     ctx.fillStyle = 'rgba(8,10,20,.72)'; roundRect(X - w / 2, Y - h / 2, w, h, h / 2); ctx.fill();
     if (ring) { ctx.strokeStyle = `rgba(255,214,90,${0.55 + 0.45 * Math.sin(t * 5)})`; ctx.lineWidth = 2; ctx.stroke(); }
@@ -343,5 +441,5 @@
   requestAnimationFrame(frame);
 
   // test hook (used by the automated playtest; harmless for players)
-  window.__BL = { get state() { return G; }, startLevel, onKey, update, MILESTONE: M };
+  window.__BL = { get state() { return G; }, get paused() { return paused; }, startLevel, onKey, update, MILESTONE: M };
 })();

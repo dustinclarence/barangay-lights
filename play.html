@@ -7,7 +7,7 @@
 <meta name="description" content="Play Barangay Lights in your browser – restore the barangay's power before the storm.">
 <meta name="theme-color" content="#070a14">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -19,6 +19,10 @@
     <a href="play.html?m=2" data-m="2">Week 16</a>
     <a href="play.html?m=3" data-m="3">Final</a>
   </nav>
+  <div class="tools">
+    <button id="pause" class="icon-btn" type="button" aria-label="Pause" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6v12M15 6v12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <button id="sound" class="icon-btn" type="button" aria-label="Turn sound off" aria-pressed="true"><span class="on"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10H4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="off"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10H4z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m17 10 4 4m0-4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span></button>
+  </div>
 </header>
 <main class="stage">
   <canvas id="game" aria-label="Barangay Lights game area" role="img"></canvas>
@@ -27,10 +31,10 @@
   <div id="overlay" class="overlay" aria-live="polite"></div>
   <div class="pad" aria-label="Touch controls">
     <div class="dpad">
-      <button data-dir="0,1" aria-label="Move up">▲</button>
-      <button data-dir="-1,0" aria-label="Move left">◀</button>
-      <button data-dir="1,0" aria-label="Move right">▶</button>
-      <button data-dir="0,-1" aria-label="Move down">▼</button>
+      <button data-dir="0,1" aria-label="Move up"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 15l6-6 6 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button data-dir="-1,0" aria-label="Move left"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button data-dir="1,0" aria-label="Move right"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button data-dir="0,-1" aria-label="Move down"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
     <button class="fix" data-key="e" aria-label="Fix post">E<span>Fix</span></button>
   </div>
