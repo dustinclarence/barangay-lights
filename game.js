@@ -147,7 +147,7 @@
     };
     paused = false; if (pauseBtn) pauseBtn.setAttribute('aria-pressed', 'false');
     clampCam(); scene = 'level'; hideOverlay(); fx = []; shake = 0; hudHtml = ''; hudHearts = HEARTS;
-    say(MS.endless ? L.name + ': ' + L.posts.length + ' posts, ' + L.time + 's. Fix them in order!' : L.name + ': fix the posts in order (1, 2, 3...) before the storm!', 4);
+    say(MS.endless ? L.name + ': ' + L.posts.length + ' posts, ' + L.time + ' seconds. Fix them in order' : L.name + ': fix the posts in order (1, 2, 3…) before the storm', 4);
   }
 
   // ---------- sound (Web Audio, procedural; no effect on rules) ----------
@@ -229,7 +229,7 @@
     if (v === paused) return; paused = v; sfx.ui();
     if (pauseBtn) pauseBtn.setAttribute('aria-pressed', String(paused));
     keys.clear(); touchDir = { x: 0, z: 0 };
-    if (paused) showOverlay('PAUSED', 'The storm timer is stopped.', '', [['P', 'Resume'], ['R', 'Restart street'], ['M', MS.menu ? 'Main menu' : 'Restart']], '');
+    if (paused) showOverlay('Paused', 'The storm timer is stopped.', '', [['P', 'Resume'], ['R', 'Restart street'], ['M', MS.menu ? 'Main menu' : 'Restart']], '');
     else { hideOverlay(); last = performance.now(); }
   }
   if (pauseBtn) pauseBtn.addEventListener('click', () => { if (paused) setPaused(false); else if (G && !G.over && scene === 'level') setPaused(true); });
@@ -239,16 +239,16 @@
   }
   function tryFix(p) {
     const nextPost = G.posts[G.next];
-    if (p !== nextPost) { sfx.nope(); say('Fix post ' + (G.next + 1) + ' first! Power flows in order.', 2); return; }
-    if (MS.tools && !G.tools.includes(p.tool)) { sfx.nope(); say('Post ' + p.order + ' needs a ' + p.tool + '.', 2); return; }
+    if (p !== nextPost) { sfx.nope(); say('Fix post ' + (G.next + 1) + ' first. Power flows in order', 2); return; }
+    if (MS.tools && !G.tools.includes(p.tool)) { sfx.nope(); say('Post ' + p.order + ' needs a ' + p.tool, 2); return; }
     if (MS.tools) G.tools.splice(G.tools.indexOf(p.tool), 1);
     p.fixed = true; G.next++;
     sfx.fix(); burst(p.x, p.z, 'rgba(255,214,110,A)', 26, 6, 2.8); ring(p.x, p.z, 'rgba(255,200,90,A)');
     if (G.next >= G.posts.length) win();
-    else say('Post ' + p.order + ' is ON! Next: post ' + (G.next + 1) + '.', 2);
+    else say('Post ' + p.order + ' is on. Next: post ' + (G.next + 1), 2);
   }
   function tryPick(item) {
-    if (G.tools.length >= MAX_TOOLS) { sfx.nope(); say('Your hands are full (2 tools max).', 1.5); return false; }
+    if (G.tools.length >= MAX_TOOLS) { sfx.nope(); say('Your hands are full (2 tools max)', 1.5); return false; }
     G.tools.push(item.name); sfx.pick(); burst(item.x, item.z, item.name === 'Fuse' ? 'rgba(80,240,240,A)' : 'rgba(255,150,40,A)', 14, 4); say('Picked up a ' + item.name + '.', 1.5); return true;
   }
   function hurt() {
@@ -256,7 +256,7 @@
     G.hurtCd = HURT_CD; G.hearts--; G.flash = 1;
     sfx.hurt(); shake = reduceMotion ? 0 : 1; burst(G.player.x, G.player.z, 'rgba(255,90,60,A)', 18, 5, 1);
     if (navigator.vibrate && COARSE) try { navigator.vibrate(60); } catch (_) {}
-    say('Ouch! Live wire! Hearts left: ' + G.hearts, 1.5);
+    say('Live wire. Hearts left: ' + G.hearts, 1.5);
     if (G.hearts <= 0) lose('You were hurt by live wires too many times.');
   }
   function win() {
@@ -266,22 +266,22 @@
     sfx.win();
     const bestKey = 'best.m' + M + '.s' + levelIndex, prev = store.get(bestKey, 0), now = Math.ceil(G.timeLeft);
     if (now > prev) store.set(bestKey, now);
-    const tl = 'Time left: ' + now + 's' + (prev ? (now > prev ? '   ·   New best!' : '   ·   Best: ' + prev + 's') : '') + (MS.coins ? '   ·   Coins: ' + G.coins : '');
-    showOverlay('STREET LIGHTS ON!', G.name + ' has power again!', tl,
+    const tl = 'Time left: ' + now + 's' + (prev ? (now > prev ? ', new best' : ', best ' + prev + 's') : '') + (MS.coins ? ', coins: ' + G.coins : '');
+    showOverlay('Street lights on', G.name + ' has power again', tl,
       G.isLast ? (MS.menu ? [['M', 'Main menu'], ['R', 'Replay street']] : [['R', 'Replay']]) : [['N', 'Next street'], ['R', 'Replay'], ['M', MS.menu ? 'Menu' : 'Restart']],
-      G.isLast && M === 3 ? 'You restored power to the whole barangay!' : '');
+      G.isLast && M === 3 ? 'You restored power to the whole barangay' : '');
   }
   function lose(why) {
     G.over = true; sfx.lose();
     if (MS.endless) return endlessLose(why);
-    showOverlay('BLACKOUT', why, '', [['R', 'Try again'], ['M', MS.menu ? 'Menu' : 'Restart']], '');
+    showOverlay('Blackout', why, '', [['R', 'Try again'], ['M', MS.menu ? 'Menu' : 'Restart']], '');
   }
 
   // ---------- overlay ----------
   function showOverlay(title, line, sub, actions, extra) {
     say('', 0); hudEl.classList.add('hide');
     overlay.className = 'overlay show ' + (paused ? 'pause' : G && G.won ? 'win' : 'lose');
-    overlay.innerHTML = `<div class="card"><p class="eyebrow">${MS.ver} · ${G ? G.name : ''}</p><h2>${title}</h2><p class="line">${line}</p>${extra ? `<p class="line strong">${extra}</p>` : ''}${sub ? `<p class="sub">${sub}</p>` : ''}<div class="actions">${actions.map(([k, l]) => `<button data-k="${k.toLowerCase()}"><kbd>${k}</kbd>${l}</button>`).join('')}</div></div>`;
+    overlay.innerHTML = `<div class="card"><p class="eyebrow">${G ? G.name : ''}</p><h2>${title}</h2><p class="line">${line}</p>${extra ? `<p class="line strong">${extra}</p>` : ''}${sub ? `<p class="sub">${sub}</p>` : ''}<div class="actions">${actions.map(([k, l]) => `<button data-k="${k.toLowerCase()}"><kbd>${k}</kbd>${l}</button>`).join('')}</div></div>`;
     overlay.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { sfx.ui(); onKey(b.dataset.k); }));
     const first = overlay.querySelector('button'); if (first) first.focus({ preventScroll: true });
   }
@@ -290,7 +290,7 @@
     if (MS.endless) return endlessMenu();
     paused = false; scene = 'menu'; G = null; say('', 0); hudEl.classList.add('hide');
     overlay.className = 'overlay show menu';
-    overlay.innerHTML = `<div class="card menu-card"><p class="eyebrow">Game Development · ${MS.ver}</p><h1>BARANGAY<br><span>LIGHTS</span></h1>
+    overlay.innerHTML = `<div class="card menu-card"><p class="eyebrow">Game Development project, ${MS.ver}</p><h1>BARANGAY<br><span>LIGHTS</span></h1>
       <p class="story">A typhoon knocked out the power in the barangay. You are <b>Ayo</b>, a young volunteer lineman. Fix the power posts <b>in order</b> before the next storm arrives. Watch out for live wires!</p>
       <ul class="controls"><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows<span>Move</span></li><li><kbd>E</kbd><span>Fix a post</span></li><li><span class="dot fuse"></span><span class="dot wire"></span><span>Carry up to 2 tools (Fuse / Wire)</span></li></ul>
       <div class="actions"><button data-k="enter" class="primary"><kbd>Enter</kbd>Start game</button></div>
@@ -311,13 +311,13 @@
     const key = 'endless.best.' + n, prev = store.get(key, 0); if (s > prev) store.set(key, s);
     if (n + 1 > store.get('endless.unlocked', 1)) store.set('endless.unlocked', n + 1);
     const bestRun = store.get('endless.bestRun', 0); if (runScore > bestRun) store.set('endless.bestRun', runScore);
-    showOverlay('LEVEL ' + n + ' CLEAR!', '+' + s.toLocaleString() + ' points' + (s > prev ? (prev ? ' · New level record!' : '') : ' · Level record: ' + prev.toLocaleString()),
-      'Run score: ' + runScore.toLocaleString() + (runScore > bestRun ? ' · New high score!' : ' · High score: ' + bestRun.toLocaleString()),
-      [['N', 'Level ' + (n + 1)], ['R', 'Replay'], ['M', 'Levels']], 'Level ' + (n + 1) + ' is unlocked.');
+    showOverlay('Level ' + n + ' clear', '+' + s.toLocaleString() + ' points' + (s > prev ? (prev ? ', new level record' : '') : ', level record ' + prev.toLocaleString()),
+      'Run score ' + runScore.toLocaleString() + (runScore > bestRun ? ', new high score' : ', high score ' + bestRun.toLocaleString()),
+      [['N', 'Level ' + (n + 1)], ['R', 'Replay'], ['M', 'Levels']], 'Level ' + (n + 1) + ' is unlocked');
   }
   function endlessLose(why) {
     const bestRun = store.get('endless.bestRun', 0);
-    showOverlay('BLACKOUT', why, 'Run score: ' + runScore.toLocaleString() + ' · High score: ' + Math.max(bestRun, runScore).toLocaleString(), [['R', 'Try level ' + G.L.n + ' again'], ['M', 'Levels']], '');
+    showOverlay('Blackout', why, 'Run score ' + runScore.toLocaleString() + ', high score ' + Math.max(bestRun, runScore).toLocaleString(), [['R', 'Try level ' + G.L.n + ' again'], ['M', 'Levels']], '');
   }
   function endlessMenu() {
     paused = false; scene = 'menu'; G = null; say('', 0); hudEl.classList.add('hide');
@@ -328,7 +328,7 @@
       tiles += `<button class="lvl${locked ? ' locked' : ''}${n === unlocked ? ' current' : ''}" data-n="${n}" ${locked ? 'disabled aria-label="Level ' + n + ' locked"' : ''}><b>${n}</b><span>${locked ? 'Locked' : best ? best.toLocaleString() : 'New'}</span></button>`;
     }
     overlay.className = 'overlay show menu';
-    overlay.innerHTML = `<div class="card menu-card endless-card"><p class="eyebrow">Barangay Lights · Endless Mode</p><h1>ENDLESS<br><span>LIGHTS</span></h1>
+    overlay.innerHTML = `<div class="card menu-card endless-card"><p class="eyebrow">Barangay Lights, Endless Mode</p><h1>ENDLESS<br><span>LIGHTS</span></h1>
       <p class="story">The storms never stop. Every level adds more posts, more live wires and less time, forever. Clear levels in a row to build your <b>run score</b>.</p>
       <div class="records"><div><span>High score</span><b>${bestRun.toLocaleString()}</b></div><div><span>Levels unlocked</span><b>${unlocked}</b></div></div>
       <div class="actions"><button data-k="enter" class="primary"><kbd>Enter</kbd>${unlocked > 1 ? 'Continue: Level ' + unlocked : 'Start Level 1'}</button></div>
@@ -484,7 +484,7 @@
     const on = p.fixed;
     ctx.beginPath(); ctx.arc(X, top - SCALE * 0.15, SCALE * 0.26, 0, 7); ctx.fillStyle = on ? '#ffe680' : '#333'; ctx.fill();
     const isNext = G.posts[G.next] === p && !G.over;
-    const txt = on ? p.order + ' ON' : p.order + (MS.tools ? ' (' + p.tool + ')' : '');
+    const txt = on ? p.order + ' on' : p.order + (MS.tools ? ' (' + p.tool + ')' : '');
     label(txt, p.x, p.z + 3.55, on ? '#ffe14d' : (isNext ? '#fff' : 'rgba(255,255,255,.7)'), 0.5, isNext);
   }
   let labels = [];
