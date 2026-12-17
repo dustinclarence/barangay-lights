@@ -290,11 +290,11 @@
     if (MS.endless) return endlessMenu();
     paused = false; scene = 'menu'; G = null; say('', 0); hudEl.classList.add('hide');
     overlay.className = 'overlay show menu';
-    overlay.innerHTML = `<div class="card menu-card"><p class="eyebrow">Game Development project, ${MS.ver}</p><h1>BARANGAY<br><span>LIGHTS</span></h1>
-      <p class="story">A typhoon knocked out the power in the barangay. You are <b>Ayo</b>, a young volunteer lineman. Fix the power posts <b>in order</b> before the next storm arrives. Watch out for live wires!</p>
+    overlay.innerHTML = `<div class="card menu-card"><p class="eyebrow">Game Development project, ${MS.ver}</p><h1>Barangay<br><span>Lights</span></h1>
+      <p class="story">A typhoon knocked out the power in the barangay. You are <b>Ayo</b>, a young volunteer lineman. Fix the power posts <b>in order</b> before the next storm arrives. Watch out for live wires.</p>
       <ul class="controls"><li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / arrows<span>Move</span></li><li><kbd>E</kbd><span>Fix a post</span></li><li><span class="dot fuse"></span><span class="dot wire"></span><span>Carry up to 2 tools (Fuse / Wire)</span></li></ul>
       <div class="actions"><button data-k="enter" class="primary"><kbd>Enter</kbd>Start game</button></div>
-      <p class="credit">Game Development Project – Dustin Clarence Costo, BSIT401B</p></div>`;
+      <p class="credit">Game Development project by Dustin Clarence Costo, BSIT401B</p></div>`;
     overlay.querySelector('button').addEventListener('click', () => { audio(); sfx.ui(); onKey('enter'); });
     overlay.querySelector('button').focus({ preventScroll: true });
   }
@@ -328,7 +328,7 @@
       tiles += `<button class="lvl${locked ? ' locked' : ''}${n === unlocked ? ' current' : ''}" data-n="${n}" ${locked ? 'disabled aria-label="Level ' + n + ' locked"' : ''}><b>${n}</b><span>${locked ? 'Locked' : best ? best.toLocaleString() : 'New'}</span></button>`;
     }
     overlay.className = 'overlay show menu';
-    overlay.innerHTML = `<div class="card menu-card endless-card"><p class="eyebrow">Barangay Lights, Endless Mode</p><h1>ENDLESS<br><span>LIGHTS</span></h1>
+    overlay.innerHTML = `<div class="card menu-card endless-card"><p class="eyebrow">Barangay Lights, Endless Mode</p><h1>Endless<br><span>Lights</span></h1>
       <p class="story">The storms never stop. Every level adds more posts, more live wires and less time, forever. Clear levels in a row to build your <b>run score</b>.</p>
       <div class="records"><div><span>High score</span><b>${bestRun.toLocaleString()}</b></div><div><span>Levels unlocked</span><b>${unlocked}</b></div></div>
       <div class="actions"><button data-k="enter" class="primary"><kbd>Enter</kbd>${unlocked > 1 ? 'Continue: Level ' + unlocked : 'Start Level 1'}</button></div>
