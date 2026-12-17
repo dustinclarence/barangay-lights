@@ -23,6 +23,14 @@ One honest difference: the browser version now has a pause (P / Esc / button, an
 | Saved progress | Best time left per milestone and street, shown on the win card | Gives a reason to replay without changing the rules |
 | Visual design | Figtree and Bricolage Grotesque fonts, SVG icons instead of text glyphs, removed glow halos and template patterns flagged by the Impeccable detector, themed selection and scrollbars, visible keyboard focus rings | Following the Impeccable craft floor and Emil Kowalski's animation rules (ease-out curves, under 300 ms for UI, hover effects only on real pointers) |
 
+## Endless Mode (bonus, `play.html?m=4`)
+Added after the graded builds, as a separate fourth mode. The Week 15, Week 16 and Final builds are untouched: same streets, same timers, no moving wires (checked by test).
+- **Infinite levels:** each level is generated from its number with a seeded random generator, so Level 7 is always the same street and records stay fair.
+- **Getting harder:** posts go from 3 up to 9, live wires from 2 up to 12, and from Level 5 some wires move, faster every level. The timer starts generous (about 3.2× a perfect run) and tightens every level, never below about 1.8× a perfect run.
+- **Always beatable:** a checker generated 300 levels and confirmed every tool is reachable, every post can be fixed without touching a wire, and no wall of wires blocks the street (at most 2 wires per 4-unit column). A bot played Levels 1–200 and won every one.
+- **Score:** 100 per post + 10 per second left + 150 per heart + 50 per coin, ×1.1 more for each level. Clearing levels in a row builds a run score; the high score is saved.
+- **Replay old levels:** the Endless menu lists every unlocked level with its best score; any level can be replayed. Records are saved in the browser (localStorage).
+
 ## ChatGPT (Thinking) review, 17 Dec 2026
 Found and fixed: iPhone notch/Dynamic Island safe area on the top bar; cramped HUD on small landscape phones (now checked at 667×375); Safari audio not recovering after interruptions (audio now resumes on the next tap, key or return to the tab, with errors caught). Raised the pause/timer difference, documented above. Its advice: stabilise and polish rather than add mechanics.
 

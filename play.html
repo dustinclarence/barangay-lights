@@ -15,9 +15,10 @@
 <header class="topbar">
   <a class="brand" href="index.html" aria-label="Barangay Lights home"><span class="bulb" aria-hidden="true"></span>Barangay Lights</a>
   <nav class="milestones" aria-label="Milestone builds">
-    <a href="play.html?m=1" data-m="1">Week 15</a>
-    <a href="play.html?m=2" data-m="2">Week 16</a>
-    <a href="play.html?m=3" data-m="3">Final</a>
+    <a href="play.html?m=1" data-m="1"><span class="lf">Week 15</span><span class="ls" aria-hidden="true">W15</span></a>
+    <a href="play.html?m=2" data-m="2"><span class="lf">Week 16</span><span class="ls" aria-hidden="true">W16</span></a>
+    <a href="play.html?m=3" data-m="3"><span class="lf">Final</span><span class="ls" aria-hidden="true">Final</span></a>
+    <a href="play.html?m=4" data-m="4"><span class="lf">Endless</span><span class="ls" aria-hidden="true">Endless</span></a>
   </nav>
   <div class="tools">
     <button id="pause" class="icon-btn" type="button" aria-label="Pause" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9 6v12M15 6v12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
@@ -43,6 +44,11 @@
   if(new URLSearchParams(location.search).get('embed')==='1')document.body.classList.add('embed');
   (function(){var m=new URLSearchParams(location.search).get('m')||'3';document.querySelectorAll('.milestones a').forEach(function(a){if(a.dataset.m===m)a.setAttribute('aria-current','page');});})();
 </script>
+<div class="rotate" id="rotate" role="dialog" aria-modal="true" aria-labelledby="rotate-title">
+  <svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="5" stroke="currentColor" stroke-width="3"/><path d="M50 40a18 18 0 0 1-14 14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="m33 50 3 4-4 3" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <h2 id="rotate-title">Rotate your phone</h2>
+  <p>Barangay Lights is played in landscape. Turn your phone sideways to continue.</p>
+</div>
 <script src="game.js"></script>
 </body>
 </html>

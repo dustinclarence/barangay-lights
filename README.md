@@ -9,6 +9,7 @@ A typhoon knocked out the power in the barangay. You are **Ayo**, a young volunt
 - Milestone 1 (Week 15): `play.html?m=1`
 - Milestone 2 (Week 16): `play.html?m=2`
 - Milestone 3 (07 TP1, Final): `play.html?m=3`
+- Bonus – Endless Mode: `play.html?m=4` (levels generated forever, high score, replay any level)
 
 ## Controls
 | Action | Keyboard | Touch |
@@ -29,6 +30,7 @@ A typhoon knocked out the power in the barangay. You are **Ayo**, a young volunt
 | Week 15 | v0.1 | Street 1 – Purok Uno (3 posts), timer, win/lose |
 | Week 16 | v0.2 | + Street 2 – Purok Dos (4 posts), Fuse/Wire tools, live wires, hearts |
 | 07 TP1 Final | v1.0 | + Main menu, Street 3 – Barangay Hall (5 posts), coins, street lamps on win |
+| Bonus | Endless | Infinite generated levels that get harder, run score and high score, level select with saved best scores |
 
 ## Project files
 - `BarangayLights_Unity_Source.zip`: the Unity project source (C# scripts in `Assets/Scripts`, scene builder `Assets/Editor/BLBuilder.cs`, scenes, project settings) and the automated playtest logs of the three Windows builds.

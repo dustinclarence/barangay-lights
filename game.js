@@ -24,6 +24,7 @@
     1: { ver: 'v0.1 Week 15', levels: 1, tools: false, hazards: false, coins: false, menu: false },
     2: { ver: 'v0.2 Week 16', levels: 2, tools: true, hazards: true, coins: false, menu: false },
     3: { ver: 'v1.0 Final', levels: 3, tools: true, hazards: true, coins: true, menu: true },
+    4: { ver: 'Endless', levels: Infinity, tools: true, hazards: true, coins: true, menu: true, endless: true },
   };
 
   // ---------- constants (from the C# scripts) ----------
@@ -32,7 +33,47 @@
   const PICK_R = { Fuse: 0.3 + PLAYER_R, Wire: 0.45 + PLAYER_R }, COIN_R = 0.35 + PLAYER_R;
   const HAZ_HALF = 1.25 + PLAYER_R; // 2.5 m live-wire pad
 
+  // ---------- Endless Mode (milestone 4 only): levels generated forever, harder each time ----------
+  const PUROKS = ['Purok Uno', 'Purok Dos', 'Purok Tres', 'Purok Kwatro', 'Purok Singko', 'Purok Sais', 'Purok Siyete', 'Barangay Hall', 'Plaza', 'Palengke', 'Riverside', 'Sitio Pag-asa'];
+  function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let q = Math.imul(a ^ (a >>> 15), 1 | a); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; }
+  function genLevel(n) { // same n always gives the same street, so records are fair
+    const r = rng(n * 7919 + 17), rr = (a, b) => a + (b - a) * r();
+    const posts = [], tools = [], toolSpots = [], toolNames = [], hazards = [], coins = [];
+    const np = Math.min(3 + Math.floor((n - 1) / 2), 9), gap = 48 / (np - 1);
+    for (let k = 0; k < np; k++) {
+      const x = -24 + gap * k, z = Math.round(rr(-7, 7) * 2) / 2, tool = r() < 0.5 ? 'Fuse' : 'Wire';
+      posts.push([x, z]); tools.push(tool);
+      let tx, tz, tries = 0;
+      do { tx = Math.max(-26, x - rr(2.5, Math.max(3, gap - 1.5))); tz = rr(-8.5, 8.5); tries++; }
+      while (tries < 80 && (Math.hypot(tx - x, tz - z) < 2.6 || toolSpots.some(s => Math.hypot(s[0] - tx, s[1] - tz) < 2) || posts.some(p => Math.hypot(p[0] - tx, p[1] - tz) < 2.6)));
+      toolSpots.push([tx, tz]); toolNames.push(tool);
+    }
+    const nh = Math.min(2 + Math.floor(n * 0.7), 12), band = new Map();
+    for (let tries = 0; hazards.length < nh && tries < 5000; tries++) {
+      const x = rr(-22, 27), z = rr(-8, 8), moving = n >= 5 && r() < Math.min(0.6, 0.15 + n * 0.02);
+      const amp = moving ? Math.min(3, 1 + n * 0.08) : 0, b = Math.floor((x + 32) / 4);
+      if ((band.get(b) || 0) >= 2) continue;                       // never more than 2 per column: a path always exists
+      if (Math.hypot(x + 28, z) < 6) continue;                      // safe start
+      if (posts.some(p => Math.abs(p[0] - x) < 4.8 && Math.abs(p[1] - z) < 4.8 + amp)) continue;
+      if (toolSpots.some(p => Math.abs(p[0] - x) < 3.4 && Math.abs(p[1] - z) < 3.4 + amp)) continue;
+      if (hazards.some(h => Math.abs(h.x - x) < 3.6 && Math.abs(h.z - z) < 3.6 + amp + h.amp)) continue;
+      band.set(b, (band.get(b) || 0) + 1);
+      hazards.push({ x, z, amp, speed: moving ? 0.7 + 1.9 * (1 - Math.exp(-n / 25)) : 0, phase: r() * 6.28 });
+    }
+    const nc = Math.min(3 + Math.floor(n / 3), 8);
+    for (let tries = 0; coins.length < nc && tries < 3000; tries++) {
+      const x = rr(-27, 27), z = rr(-9, 9);
+      if (hazards.some(h => Math.abs(h.x - x) < 3 && Math.abs(h.z - z) < 3 + h.amp)) continue;
+      if (posts.some(p => Math.hypot(p[0] - x, p[1] - z) < 1.5) || coins.some(c => Math.hypot(c[0] - x, c[1] - z) < 3) || toolSpots.some(s => Math.hypot(s[0] - x, s[1] - z) < 1.5)) continue;
+      coins.push([x, z]);
+    }
+    const time = Math.round((8 + np * 1.4) * (1.8 + 1.4 * Math.exp(-(n - 1) / 18))); // generous early, tighter every level, never below 1.8x a perfect run
+    return { name: 'Level ' + n + ' - ' + PUROKS[(n - 1) % PUROKS.length], time, posts, tools, toolSpots, toolNames, hazards, coins, n };
+  }
+  window.__genLevel = genLevel;
+
   const params = new URLSearchParams(location.search);
+  const EMBED_MODE = params.get('embed') === '1';
   const M = MILESTONES[params.get('m')] ? +params.get('m') : 3;
   const MS = MILESTONES[M];
 
@@ -89,8 +130,10 @@
   let scene = MS.menu ? 'menu' : 'level';
   let G = null, levelIndex = 0, t = 0;
 
-  function startLevel(i) {
-    levelIndex = i; const L = LEVELS[i];
+  let runScore = 0;
+  function startLevel(i, keepRun) {
+    if (MS.endless && !keepRun) runScore = 0;
+    levelIndex = i; const L = MS.endless ? genLevel(i + 1) : LEVELS[i];
     const isLast = i + 1 >= MS.levels;
     G = {
       L, name: L.name, timeLeft: L.time, hearts: HEARTS, coins: 0, tools: [], next: 0, over: false, won: false,
@@ -98,13 +141,13 @@
       player: { x: -28, z: 0, fx: 1, fz: 0, step: 0 },
       posts: L.posts.map((p, k) => ({ x: p[0], z: p[1], order: k + 1, tool: L.tools[k], fixed: false, glow: 0 })),
       pickups: MS.tools ? L.toolSpots.map((p, k) => ({ x: p[0], z: p[1], name: L.toolNames[k], alive: true })) : [],
-      hazards: MS.hazards ? L.hazards.map(p => ({ x: p[0], z: p[1] })) : [],
+      hazards: MS.hazards ? L.hazards.map(p => Array.isArray(p) ? { x: p[0], z: p[1] } : { x: p.x, z: p.z, z0: p.z, amp: p.amp, speed: p.speed, phase: p.phase }) : [],
       coinList: MS.coins ? L.coins.map(p => ({ x: p[0], z: p[1], alive: true })) : [],
       cam: { x: -28, z: 0 },
     };
     paused = false; if (pauseBtn) pauseBtn.setAttribute('aria-pressed', 'false');
     clampCam(); scene = 'level'; hideOverlay(); fx = []; shake = 0; hudHtml = ''; hudHearts = HEARTS;
-    say(L.name + ': fix the posts in order (1, 2, 3...) before the storm!', 4);
+    say(MS.endless ? L.name + ': ' + L.posts.length + ' posts, ' + L.time + 's. Fix them in order!' : L.name + ': fix the posts in order (1, 2, 3...) before the storm!', 4);
   }
 
   // ---------- sound (Web Audio, procedural; no effect on rules) ----------
@@ -167,11 +210,11 @@
   function say(s, sec) { if (!G) return; G.msg = s; G.msgTime = sec; msgEl.textContent = s; msgEl.classList.toggle('show', !!s); }
 
   function onKey(k) {
-    if (scene === 'menu') { if (k === 'enter' || k === '1') startLevel(0); return; }
+    if (scene === 'menu') { if (k === 'enter' || k === '1') startLevel(MS.endless ? Math.max(0, store.get('endless.unlocked', 1) - 1) : 0); return; }
     if (!G) return;
     if (G.over) {
       if (k === 'r') startLevel(levelIndex);
-      else if (k === 'n' && G.won && !G.isLast) startLevel(levelIndex + 1);
+      else if (k === 'n' && G.won && !G.isLast) startLevel(levelIndex + 1, true);
       else if (k === 'm') { if (MS.menu) showMenu(); else startLevel(0); }
       return;
     }
@@ -218,6 +261,7 @@
   }
   function win() {
     G.won = G.over = true;
+    if (MS.endless) return endlessWin();
     for (let i = 0; i < 6; i++) burst(-25 + i * 10, 0, 'rgba(255,220,120,A)', 16, 7, 2);
     sfx.win();
     const bestKey = 'best.m' + M + '.s' + levelIndex, prev = store.get(bestKey, 0), now = Math.ceil(G.timeLeft);
@@ -229,6 +273,7 @@
   }
   function lose(why) {
     G.over = true; sfx.lose();
+    if (MS.endless) return endlessLose(why);
     showOverlay('BLACKOUT', why, '', [['R', 'Try again'], ['M', MS.menu ? 'Menu' : 'Restart']], '');
   }
 
@@ -242,6 +287,7 @@
   }
   function hideOverlay() { overlay.className = 'overlay'; overlay.innerHTML = ''; hudEl.classList.remove('hide'); }
   function showMenu() {
+    if (MS.endless) return endlessMenu();
     paused = false; scene = 'menu'; G = null; say('', 0); hudEl.classList.add('hide');
     overlay.className = 'overlay show menu';
     overlay.innerHTML = `<div class="card menu-card"><p class="eyebrow">Game Development · ${MS.ver}</p><h1>BARANGAY<br><span>LIGHTS</span></h1>
@@ -253,6 +299,62 @@
     overlay.querySelector('button').focus({ preventScroll: true });
   }
 
+  // ---------- Endless Mode: score, records, level select ----------
+  function levelScore() {
+    const mult = 1 + (G.L.n - 1) * 0.1;
+    return Math.round((G.posts.length * 100 + Math.ceil(G.timeLeft) * 10 + Math.max(0, G.hearts) * 150 + G.coins * 50) * mult);
+  }
+  function endlessWin() {
+    for (let i = 0; i < 6; i++) burst(-25 + i * 10, 0, 'rgba(255,220,120,A)', 16, 7, 2);
+    sfx.win();
+    const n = G.L.n, s = levelScore(); runScore += s;
+    const key = 'endless.best.' + n, prev = store.get(key, 0); if (s > prev) store.set(key, s);
+    if (n + 1 > store.get('endless.unlocked', 1)) store.set('endless.unlocked', n + 1);
+    const bestRun = store.get('endless.bestRun', 0); if (runScore > bestRun) store.set('endless.bestRun', runScore);
+    showOverlay('LEVEL ' + n + ' CLEAR!', '+' + s.toLocaleString() + ' points' + (s > prev ? (prev ? ' · New level record!' : '') : ' · Level record: ' + prev.toLocaleString()),
+      'Run score: ' + runScore.toLocaleString() + (runScore > bestRun ? ' · New high score!' : ' · High score: ' + bestRun.toLocaleString()),
+      [['N', 'Level ' + (n + 1)], ['R', 'Replay'], ['M', 'Levels']], 'Level ' + (n + 1) + ' is unlocked.');
+  }
+  function endlessLose(why) {
+    const bestRun = store.get('endless.bestRun', 0);
+    showOverlay('BLACKOUT', why, 'Run score: ' + runScore.toLocaleString() + ' · High score: ' + Math.max(bestRun, runScore).toLocaleString(), [['R', 'Try level ' + G.L.n + ' again'], ['M', 'Levels']], '');
+  }
+  function endlessMenu() {
+    paused = false; scene = 'menu'; G = null; say('', 0); hudEl.classList.add('hide');
+    const unlocked = store.get('endless.unlocked', 1), bestRun = store.get('endless.bestRun', 0);
+    let tiles = '';
+    for (let n = 1; n <= unlocked + 1; n++) {
+      const best = store.get('endless.best.' + n, 0), locked = n > unlocked;
+      tiles += `<button class="lvl${locked ? ' locked' : ''}${n === unlocked ? ' current' : ''}" data-n="${n}" ${locked ? 'disabled aria-label="Level ' + n + ' locked"' : ''}><b>${n}</b><span>${locked ? 'Locked' : best ? best.toLocaleString() : 'New'}</span></button>`;
+    }
+    overlay.className = 'overlay show menu';
+    overlay.innerHTML = `<div class="card menu-card endless-card"><p class="eyebrow">Barangay Lights · Endless Mode</p><h1>ENDLESS<br><span>LIGHTS</span></h1>
+      <p class="story">The storms never stop. Every level adds more posts, more live wires and less time, forever. Clear levels in a row to build your <b>run score</b>.</p>
+      <div class="records"><div><span>High score</span><b>${bestRun.toLocaleString()}</b></div><div><span>Levels unlocked</span><b>${unlocked}</b></div></div>
+      <div class="actions"><button data-k="enter" class="primary"><kbd>Enter</kbd>${unlocked > 1 ? 'Continue: Level ' + unlocked : 'Start Level 1'}</button></div>
+      <p class="pick">Or replay any level (best score shown):</p>
+      <div class="levels" role="list">${tiles}</div>
+      <p class="credit">Points: 100 per post, 10 per second left, 150 per heart, 50 per coin, ×1.1 more each level.</p></div>`;
+    overlay.querySelector('[data-k="enter"]').addEventListener('click', () => { audio(); sfx.ui(); onKey('enter'); });
+    overlay.querySelectorAll('.lvl:not(.locked)').forEach(b => b.addEventListener('click', () => { audio(); sfx.ui(); startLevel(+b.dataset.n - 1); }));
+    overlay.querySelector('[data-k="enter"]').focus({ preventScroll: true });
+    const cur = overlay.querySelector('.lvl.current'); if (cur) cur.scrollIntoView({ block: 'nearest' });
+  }
+
+  // ---------- phones: landscape only ----------
+  const portraitMQ = matchMedia('(pointer: coarse) and (orientation: portrait)');
+  function goLandscape() { // Android Chrome: fullscreen + lock; iPhone ignores this and shows the rotate screen
+    if (!COARSE || EMBED_MODE) return;
+    try {
+      const el = document.documentElement, fs = el.requestFullscreen || el.webkitRequestFullscreen;
+      const lock = () => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch (_) {} };
+      if (fs && !document.fullscreenElement && !document.webkitFullscreenElement) { const p = fs.call(el); if (p && p.then) p.then(lock, () => {}); else lock(); } else lock();
+    } catch (_) {}
+  }
+  function onOrient() { if (portraitMQ.matches && G && !G.over && scene === 'level') setPaused(true); }
+  if (portraitMQ.addEventListener) portraitMQ.addEventListener('change', onOrient); else if (portraitMQ.addListener) portraitMQ.addListener(onOrient);
+  addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('.overlay button, .pad, #game')) goLandscape(); }, { passive: true });
+
   // ---------- update ----------
   function update(dt) {
     t += dt;
@@ -262,7 +364,7 @@
     G.flash = Math.max(0, G.flash - dt * 2.5);
     if (G.msgTime > 0) { G.msgTime -= dt; if (G.msgTime <= 0 && !G.over) say('', 0); }
     if (G.over || G.frozen) return;
-    G.timeLeft -= dt; G.hurtCd -= dt;
+    G.timeLeft -= dt; G.hurtCd -= dt; G.age = (G.age || 0) + dt;
     if (G.timeLeft <= 0) { G.timeLeft = 0; lose('The storm arrived before the street was fixed.'); return; }
 
     let x = 0, z = 0;
@@ -281,6 +383,7 @@
     }
     for (const it of G.pickups) if (it.alive && Math.hypot(it.x - P.x, it.z - P.z) < PICK_R[it.name]) { if (!it.inside && tryPick(it)) it.alive = false; it.inside = true; } else it.inside = false;
     for (const c of G.coinList) if (c.alive && Math.hypot(c.x - P.x, c.z - P.z) < COIN_R) { c.alive = false; G.coins++; sfx.coin(); burst(c.x, c.z, 'rgba(255,210,60,A)', 12, 4.5); ring(c.x, c.z, 'rgba(255,210,60,A)'); }
+    for (const h of G.hazards) if (h.amp) h.z = h.z0 + Math.sin(G.age * h.speed + h.phase) * h.amp;
     for (const h of G.hazards) if (Math.abs(h.x - P.x) < HAZ_HALF && Math.abs(h.z - P.z) < HAZ_HALF) hurt();
 
     G.cam.x += (P.x - G.cam.x) * Math.min(1, dt * 5);
@@ -300,10 +403,11 @@
     const hv = Math.max(0, G.hearts), HS = '<svg class="h%" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 14.2 1.9 8.3C.2 6.6.6 3.3 3.3 2.4c1.8-.6 3.5.2 4.7 1.8 1.2-1.6 2.9-2.4 4.7-1.8 2.7.9 3.1 4.2 1.4 5.9z"/></svg>';
     const hearts = MS.hazards ? `<div class="stat"><span class="k">Hearts</span><span class="v hearts" aria-label="${hv} of ${HEARTS} hearts">${Array.from({ length: HEARTS }, (_, i) => HS.replace('%', i < hv ? ' on' : (i === hv && hudHearts > hv ? ' lost' : ''))).join('')}</span></div>` : '';
     const tools = MS.tools ? `<div class="stat"><span class="k">Tools</span><span class="v">${G.tools.length ? G.tools.map(n => `<em class="chip ${n.toLowerCase()}">${n}</em>`).join('') : '<em class="chip none">none</em>'}</span></div>` : '';
+    const score = MS.endless ? `<div class="stat"><span class="k">Score</span><span class="v">${runScore}</span></div>` : '';
     const coins = MS.coins ? `<div class="stat"><span class="k">Coins</span><span class="v">${G.coins}</span></div>` : '';
     const html = `<div class="hud-top"><b>${G.name}</b><span class="ver">${MS.ver}</span></div>
       <div class="storm ${tl <= 20 ? 'danger' : ''}"><span class="k">Storm in</span><span class="v">${tl}s</span><span class="bar"><i style="width:${Math.round((G.timeLeft / G.L.time) * 200) / 2}%"></i></span></div>
-      <div class="stat"><span class="k">Posts fixed</span><span class="v">${G.next}/${G.posts.length}</span></div>${hearts}${tools}${coins}`;
+      <div class="stat"><span class="k">Posts fixed</span><span class="v">${G.next}/${G.posts.length}</span></div>${hearts}${tools}${coins}${score}`;
     if (html !== hudHtml) { hudEl.innerHTML = hudHtml = html; }
     hudHearts = hv;
   }
@@ -471,7 +575,7 @@
   function frame(now) { const dt = Math.min(0.05, (now - last) / 1000); last = now; update(dt); draw(); requestAnimationFrame(frame); }
 
   resize();
-  const EMBED = params.get('embed') === '1';
+  const EMBED = EMBED_MODE;
   if (EMBED) {
     // preview on the home page: a still scene from Street 3 (no input, no timer)
     startLevel(2); say('', 0);
@@ -481,5 +585,5 @@
   requestAnimationFrame(frame);
 
   // test hook (used by the automated playtest; harmless for players)
-  window.__BL = { get state() { return G; }, get paused() { return paused; }, startLevel, onKey, update, MILESTONE: M };
+  window.__BL = { get state() { return G; }, get paused() { return paused; }, get run() { return runScore; }, startLevel, onKey, update, MILESTONE: M };
 })();
